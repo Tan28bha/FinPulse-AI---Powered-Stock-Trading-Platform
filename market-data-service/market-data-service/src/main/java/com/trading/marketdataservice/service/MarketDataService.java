@@ -153,4 +153,31 @@ public class MarketDataService {
 
         log.debug("Price updated for {} stocks", stockPrices.size());
     }
+
+//    Get current price from redis
+
+    public StockPrice getPrice(String symbol) {
+        Object cached=redisTemplate.opsForValue().get(PRICE_KEY_PREFIX + symbol);
+        if(cached!=null){
+            return (StockPrice) cached;
+        }
+        StockPrice price = stockPrices.get(symbol.toUpperCase());
+        if(price ==null){
+            throw new RuntimeException("No stock price found for " + symbol);
+        }
+        return price;
+    }
+
+//    Get all active stock prices
+    public List<StockPrice> getAllPrices() {
+        return stockPrices.values().stream().toList();
+    }
+
+//    Get all stocks
+
+    public List<Stock> getAllStocks() {
+        return stockRepository.findByActiveTrue();
+    }
+
+
 }
