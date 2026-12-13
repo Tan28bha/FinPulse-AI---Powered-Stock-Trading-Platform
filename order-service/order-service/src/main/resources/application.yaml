@@ -1,11 +1,14 @@
+
 spring:
   application:
     name: order-service
+
   datasource:
     url: jdbc:mysql://localhost:3036/order_db?createDatabaseIfNotExist=true
     username: root
     password: root
     driver-class-name: com.mysql.cj.jdbc.Driver
+
   jpa:
     hibernate:
       ddl-auto: update
@@ -13,26 +16,26 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
+
   kafka:
-    boostrap-servers: localhost:9092
+    bootstrap-servers: localhost:9092
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
 
-  server:
-    port: 8083
+server:
+  port: 8083
 
+market:
+  service:
+    url: http://localhost:8082
 
-  market:
-    service:
-      url: http://localhost:8082
+user:
+  service:
+    url: http://localhost:8081
 
-  user:
-    service:
-      url: http://localhost:8081
-
-  management:
-    endpoints:
-      web:
-        exposure:
-          include: health,info
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
