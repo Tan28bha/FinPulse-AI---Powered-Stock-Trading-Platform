@@ -1,5 +1,5 @@
-package com.trading.userservice.service;
 
+package com.trading.userservice.service;
 
 import com.trading.userservice.dto.AuthResponse;
 import com.trading.userservice.dto.LoginRequest;
@@ -7,12 +7,23 @@ import com.trading.userservice.dto.RegisterRequest;
 import com.trading.userservice.dto.UserResponse;
 import com.trading.userservice.entity.User;
 import com.trading.userservice.repository.UserRepository;
+
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.SignatureAlgorithm;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.security.Key;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -23,108 +34,230 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final KafkaTemplate<String,Object> kafkaTemplate;
-    private static final String User_Registered_Topic="user.registered";
+    private final KafkaTemplate<String, Object> kafkaTemplate;
+
+    private static final String USER_REGISTERED_TOPIC = "user.registered";
+
+    @Value("${jwt.secret}")
+    private String secret;
+
+    @Value("${jwt.expiration}")
+    private long jwtExpiration;
+
+    @Value("${jwt.refresh-expiration}")
+    private long refreshExpiration;
 
 
-//    Registe a New trader
-    public AuthResponse register(RegisterRequest request){
-        log.info("registering user: {}",request.getEmail());
+    // Register a new trader
+    public AuthResponse register(RegisterRequest request) {
 
-        if(userRepository.existsByEmail(request.getEmail())){
-            throw new RuntimeException((
-                    "Email already registered" + request.getEmail());
+        log.info("Registering user: {}", request.getEmail());
+
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new RuntimeException(
+                    "Email already registered: " + request.getEmail()
+            );
         }
+
         User user = new User();
+
         user.setFirstName(request.getFirstName());
         user.setLastName(request.getLastName());
         user.setEmail(request.getEmail());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setWalletBalance(
-                request.getInitialDeposit() !=null
-                ? request.getInitialDeposit()
-                : BigDecimal.valueOf(10000));
 
-        User savedUser= userRepository.save(user);
-        log.info("User registered: {}",savedUser.getId());
+        user.setWalletBalance(
+                request.getInitialDeposit() != null
+                        ? request.getInitialDeposit()
+                        : BigDecimal.valueOf(10000)
+        );
+
+        User savedUser = userRepository.save(user);
+
+        log.info("User registered: {}", savedUser.getId());
 
         // Publish user.registered event
-        Map<String,Object> userRegisteredEvent= new HashMap<>();
-        userRegisteredEvent.put("userId",savedUser.getId());
-        userRegisteredEvent.put("email",savedUser.getEmail());
-        userRegisteredEvent.put("firstName",savedUser.getFirstName());
-        userRegisteredEvent.put("lastName" ,savedUser.getLastName());
-        userRegisteredEvent.put("walletBalance" ,savedUser.getWalletBalance());
+        Map<String, Object> userRegisteredEvent = new HashMap<>();
 
-        kafkaTemplate.send(User_Registered_Topic,savedUser.getId(),userRegisteredEvent);
+        userRegisteredEvent.put("userId", savedUser.getId());
+        userRegisteredEvent.put("email", savedUser.getEmail());
+        userRegisteredEvent.put("firstName", savedUser.getFirstName());
+        userRegisteredEvent.put("lastName", savedUser.getLastName());
+        userRegisteredEvent.put("walletBalance", savedUser.getWalletBalance());
 
-        String token=generateAccessToken(savedUser.getId(),savedUser.getEmail());
+        kafkaTemplate.send(
+                USER_REGISTERED_TOPIC,
+                savedUser.getId(),
+                userRegisteredEvent
+        );
 
-        String refreshToken=generateRefreshToken(savedUser.getId());
+        String token = generateAccessToken(
+                savedUser.getId(),
+                savedUser.getEmail()
+        );
 
-        return buildAuthResponse(savedUser,token,refreshToken);
+        String refreshToken = generateRefreshToken(
+                savedUser.getId()
+        );
 
-}
+        return buildAuthResponse(savedUser, token, refreshToken);
+    }
 
-// Login
 
-public AuthResponse login(LoginRequest request){
-        log.info("Login attempt: {}",request.getEmail());
+    // Login
+    public AuthResponse login(LoginRequest request) {
 
-        User user =userRepository.findByEmail(request.getEmail())
+        log.info("Login attempt: {}", request.getEmail());
+
+        User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new RuntimeException(
-                        "User not found: "+request.getEmail()));
+                        "User not found: " + request.getEmail()
+                ));
 
-        if(passwordEncoder.matches(
-                request.getPassword(),user.getPassword())){
-            throw new RuntimeException("Invalid Credentials");
+        // Verify password
+        if (!passwordEncoder.matches(
+                request.getPassword(),
+                user.getPassword()
+        )) {
+            throw new RuntimeException("Invalid credentials");
         }
-        log.info("Login successful:{}",user.getId());
-        String token=generateAccessToken(User.getId(),User.getEmail());
-        String refreshToken=generateRefreshToken(User.getId());
 
-        return buildAuthResponse(user,toke,refreshToken);
+        log.info("Login successful: {}", user.getId());
+
+        String token = generateAccessToken(
+                user.getId(),
+                user.getEmail()
+        );
+
+        String refreshToken = generateRefreshToken(
+                user.getId()
+        );
+
+        return buildAuthResponse(user, token, refreshToken);
     }
 
-//    get user by id called by other services via feign(internal)
 
-    public UserResponse getUserById(String userId){
-        User user=userRepository.findById(userId).orElseThrow(() -> new RuntimeException(
-                "User not found: "+userId
-        ));
+    // Get user by ID (internal service communication)
+    public UserResponse getUserById(String userId) {
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException(
+                        "User not found: " + userId
+                ));
+
         return mapToResponse(user);
     }
 
-    public UserResponse addFundss(String userId,BigDecimal amount){
-        User user=userRepository.findById(userId).orElseThrow(() -> new RuntimeException(
-                "User not found: "+userId));
+
+    // Add funds
+    public UserResponse addFunds(String userId, BigDecimal amount) {
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException(
+                        "User not found: " + userId
+                ));
+
         user.setWalletBalance(user.getWalletBalance().add(amount));
-        User savedUser= userRepository.save(user);
 
-        log.info("Funds added: {} to user:{}",amount,userId);
-        return mapToResponse(user);
+        User savedUser = userRepository.save(user);
 
+        log.info("Funds added: {} to user: {}", amount, userId);
+
+        return mapToResponse(savedUser);
     }
 
-    public UserResponse deductFunds(String userId,BigDecimal amount){
-        User user=userRepository.findById(userId).orElseThrow(() -> new RuntimeException("User not found: "+ userId));
-        if(user.getWalletBalance().compareTo(amount)<0){
-            throw new RuntimeException("Insufficient wallet Balance");
+
+    // Deduct funds
+    public UserResponse deductFunds(String userId, BigDecimal amount) {
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException(
+                        "User not found: " + userId
+                ));
+
+        if (user.getWalletBalance().compareTo(amount) < 0) {
+            throw new RuntimeException("Insufficient wallet balance");
         }
-        user.setWalletBalance(user.getWalletBalance().subtract(amount));
-        User savedUser=userRepository.save(user);
 
-        log.info("Funds credited: {} to user: {}",amount,userId);
-        return mapToResponse(user);
+        user.setWalletBalance(
+                user.getWalletBalance().subtract(amount)
+        );
+
+        User savedUser = userRepository.save(user);
+
+        log.info("Funds deducted: {} from user: {}", amount, userId);
+
+        return mapToResponse(savedUser);
     }
 
-    private AuthResponse buildAuthResponse(User user,String token,String refreshToken){
-        AuthResponse response=new AuthResponse();
 
+    // Generate access token
+    private String generateAccessToken(String userId, String email) {
+
+        return Jwts.builder()
+                .claim("userId", userId)
+                .claim("tokenType", "ACCESS")
+                .subject(email)
+                .issuedAt(new Date())
+                .expiration(new Date(
+                        System.currentTimeMillis() + jwtExpiration
+                ))
+                .signWith(getSignInKey(), Jwts.SIG.HS256)
+                .compact();
     }
 
-    private UserResponse mapToResponse(User user){
-        UserResponse response=new UserResponse();
+
+    // Generate refresh token
+    private String generateRefreshToken(String userId) {
+
+        return Jwts.builder()
+                .claim("userId", userId)
+                .claim("tokenType", "REFRESH")
+                .subject(userId)
+                .issuedAt(new Date())
+                .expiration(new Date(
+                        System.currentTimeMillis() + refreshExpiration
+                ))
+                .signWith(getSignInKey(), Jwts.SIG.HS256)
+                .compact();
+    }
+
+
+    // Generate signing key
+    private Key getSignInKey() {
+
+        byte[] keyBytes = Decoders.BASE64.decode(secret);
+
+        return Keys.hmacShaKeyFor(keyBytes);
+    }
+
+
+    // Build authentication response
+    private AuthResponse buildAuthResponse(
+            User user,
+            String token,
+            String refreshToken
+    ) {
+
+        AuthResponse response = new AuthResponse();
+
+        response.setAccessToken(token);
+        response.setUserid(user.getId());
+        response.setEmail(user.getEmail());
+        response.setFirstName(user.getFirstName());
+        response.setLastName(user.getLastName());
+        response.setWalletBalance(user.getWalletBalance());
+        response.setRefreshToken(refreshToken);
+
+        return response;
+    }
+
+
+    // Map User entity to UserResponse DTO
+    private UserResponse mapToResponse(User user) {
+
+        UserResponse response = new UserResponse();
+
         response.setId(user.getId());
         response.setEmail(user.getEmail());
         response.setFirstName(user.getFirstName());
@@ -135,5 +268,4 @@ public AuthResponse login(LoginRequest request){
 
         return response;
     }
-
 }
