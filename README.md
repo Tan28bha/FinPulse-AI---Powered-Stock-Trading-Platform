@@ -20,7 +20,6 @@ A microservices backend that models the core workflows of an online brokerage: a
 
 ## Table of Contents
 
-- [Overview](#overview)
 - [Features](#features)
 - [Architecture](#architecture)
 - [Services](#services)
@@ -30,9 +29,6 @@ A microservices backend that models the core workflows of an online brokerage: a
 - [Configuration](#configuration)
 - [API Reference](#api-reference)
 - [Kafka Events](#kafka-events)
-- [Project Status](#project-status)
-- [Design Considerations](#design-considerations)
-- [Roadmap](#roadmap)
 - [Author](#author)
 
 ---
@@ -311,18 +307,7 @@ Order and portfolio topics and their payload schemas will be documented from the
 
 ---
 
-## Project Status
 
-| Component | Status |
-|---|---|
-| User Service (auth, profile, wallet) | ✅ Implemented |
-| Market Data Service (simulated prices, Redis, WebSocket) | ✅ Implemented |
-| Order Service (buy/sell, wallet coordination) | ✅ Implemented |
-| Portfolio Service (holdings, P&L) | ✅ Implemented |
-| API Gateway with JWT | ✅ Implemented |
-| Kafka event flow | ✅ Implemented (`user.registered` documented) |
-| Notification Service | 🟡 Consumes events; workflows basic |
-| Python AI fraud/anomaly service | 🔲 Planned, with no models or results to report yet |
 
 ---
 
@@ -341,16 +326,6 @@ FinPulse demonstrates the architecture; a production trading system would additi
 - **Protection:** rate limiting and abuse prevention at the gateway
 
 ---
-
-## Roadmap
-
-- [ ] Implement and evaluate the AI fraud/anomaly detection pipeline
-- [ ] Market and limit orders, order status tracking, and cancellation
-- [ ] Transactional outbox pattern for reliable event publishing
-- [ ] Integration tests with containerized MySQL, Redis, and Kafka (Testcontainers)
-- [ ] CI/CD pipeline and cloud deployment
-- [ ] Monitoring dashboards and distributed tracing
-- [ ] Frontend dashboard for live prices, order history, and portfolio analytics
 
 ---
 
