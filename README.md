@@ -2,8 +2,6 @@
 
 A microservices-based stock trading platform built with **Java, Spring Boot, Apache Kafka, MySQL, Redis, WebSockets, and Python**. The system is designed to support user accounts, wallet operations, stock price updates, order processing, portfolio tracking, and event-driven notifications.
 
-> **Project status:** This README describes the architecture and workflows covered by the project tutorial. Update service names, environment variables, API paths, and implemented features to match the exact state of your repository before publishing.
-
 ## Table of Contents
 
 - [Overview](#overview)
@@ -58,8 +56,6 @@ flowchart TD
     Kafka --> Notify[Notification Service]
     Kafka --> AI[Python AI Service]
 ```
-
-The diagram is a logical view. Configure the actual database schemas, Kafka topics, and service-to-service routes according to the implementation in your repository.
 
 ## Services
 
