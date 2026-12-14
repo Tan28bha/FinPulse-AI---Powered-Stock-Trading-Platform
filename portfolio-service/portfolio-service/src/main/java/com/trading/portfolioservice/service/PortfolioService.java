@@ -25,7 +25,7 @@ public class PortfolioService {
 
     public Map<String,Object> getPortfolio(String userId){
 
-        List<Holding> holdings= holdingRepository.findByUserI(userId);
+        List<Holding> holdings= holdingRepository.findByUserId(userId);
 
         List<Map<String,Object>> portfolioItems = new ArrayList<>();
 
@@ -35,18 +35,20 @@ public class PortfolioService {
 
             try{
                 Map<String,Object> priceData = marketDataClient.getStockPrice(holding.getSymbol());
-                BigDecimal currentPrice = new BigDecimal(priceData.get("Price").toString());
+                BigDecimal currentPrice = new BigDecimal(priceData.get("price").toString());
 
                 BigDecimal holdingValue = currentPrice.multiply(BigDecimal.valueOf(holding.getQuantity()));
                 BigDecimal invested=holding.getTotalInvested();
                 BigDecimal pnl=holdingValue.subtract(invested);
-                BigDecimal pnlPercent =pnl.divide(invested,4, RoundingMode.HALF_UP).multiply(BigDecimal.valueOf(100)).setScale(2,RoundingMode.HALF_UP);
+                BigDecimal pnlPercent = invested.compareTo(BigDecimal.ZERO) > 0
+                        ? pnl.divide(invested,4, RoundingMode.HALF_UP).multiply(BigDecimal.valueOf(100)).setScale(2,RoundingMode.HALF_UP)
+                        : BigDecimal.ZERO;
                 Map<String,Object> item = new HashMap<>();
                 item.put("symbol",holding.getSymbol());
                 item.put("quantity",holding.getQuantity());
-                item.put("avaerageBuyPrice",holding.getAverageBuyPrice());
+                item.put("averageBuyPrice",holding.getAverageBuyPrice());
                 item.put("currentPrice",currentPrice);
-                item.put("currentValue",currentValue);
+                item.put("currentValue",holdingValue);
                 item.put("invested",invested);
                 item.put("pnl",pnl);
                 item.put("pnlPercent",pnlPercent);

@@ -20,7 +20,7 @@ public class Holding {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
-    private Long id;
+    private String id;
 
     @Column(name = "user_id",nullable = false)
     private String userId;

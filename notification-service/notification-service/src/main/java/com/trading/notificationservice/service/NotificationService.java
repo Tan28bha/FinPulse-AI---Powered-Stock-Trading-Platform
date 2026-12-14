@@ -52,7 +52,7 @@ public class NotificationService {
         }
     }
 
-    @KafkaListener(topics = "User.registered")
+    @KafkaListener(topics = "user.registered")
     public void consumeUserRegistered(
             @Payload Map<String,Object> payload
     ){

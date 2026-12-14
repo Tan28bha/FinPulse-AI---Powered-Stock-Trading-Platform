@@ -14,9 +14,9 @@ import java.time.LocalDateTime;
 public class StockPrice {
     private String symbol;
     private String companyName;
-    private BigDecimal Price;
-    private BigDecimal Change;
-    private BigDecimal ChangePercent;
+    private BigDecimal price;
+    private BigDecimal change;
+    private BigDecimal changePercent;
     private BigDecimal high;
     private BigDecimal low;
     private BigDecimal open;

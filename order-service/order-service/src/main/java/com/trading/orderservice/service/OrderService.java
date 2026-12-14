@@ -8,7 +8,6 @@ import com.trading.orderservice.entity.OrderStatus;
 import com.trading.orderservice.entity.OrderType;
 import com.trading.orderservice.entity.order;
 import com.trading.orderservice.repository.OrderRepository;
-import jakarta.persistence.criteria.Order;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -129,13 +128,13 @@ public class OrderService {
         return savedOrder;
     }
 
-    public Order getOrder(String orderId){
+    public order getOrder(String orderId){
         return orderRepository.findById(orderId).orElseThrow(()-> new RuntimeException(
                 "Order not found" + orderId
         ));
     }
 
-    public List<Order> getUserOrders(String userId){
+    public List<order> getUserOrders(String userId){
         return orderRepository.findByUserIdOrderByCreatedAtDesc(userId);
     }
 

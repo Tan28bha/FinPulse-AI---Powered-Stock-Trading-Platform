@@ -58,7 +58,7 @@ public class UserController {
             userService.addFunds(userId,amount));
         }
 
-    @PostMapping("{userId}/funds/deduct")
+    @PostMapping("/{userId}/funds/deduct")
     public ResponseEntity<UserResponse> deductFunds(
             @PathVariable String userId,
             @RequestParam BigDecimal amount
@@ -67,7 +67,7 @@ public class UserController {
                 userService.deductFunds(userId,amount
         ));
     }
-    @PostMapping("{userId}/funds/credit")
+    @PostMapping("/{userId}/funds/credit")
     public ResponseEntity<UserResponse> creditFunds(
             @PathVariable String userId,
             @RequestParam BigDecimal amount

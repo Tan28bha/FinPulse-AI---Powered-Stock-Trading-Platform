@@ -5,59 +5,63 @@ spring:
 
   cloud:
     gateway:
-      routes:
+      server:
+        webflux:
+          routes:
 
-        # Public user endpoints (no JWT required)
-        - id: user-service-public
-          uri: http://localhost:8081
-          predicates:
-            - Path=/api/v1/users/register,/api/v1/users/login
+            # Public user endpoints (no JWT required)
+            - id: user-service-public
+              uri: http://localhost:8081
+              predicates:
+                - Path=/api/v1/users/register,/api/v1/users/login
 
-        # User service (JWT required)
-        - id: user-service
-          uri: http://localhost:8081
-          predicates:
-            - Path=/api/v1/users/**
-          filters:
-            - name: JwtAuthFilter
+            # User service (JWT required)
+            - id: user-service
+              uri: http://localhost:8081
+              predicates:
+                - Path=/api/v1/users/**
+              filters:
+                - name: JwtAuthFilter
 
-        # Market data service (JWT required)
-        - id: market-data-service
-          uri: http://localhost:8082
-          predicates:
-            - Path=/api/v1/markets/**
-          filters:
-            - name: JwtAuthFilter
+            # Market data service (JWT required)
+            - id: market-data-service
+              uri: http://localhost:8082
+              predicates:
+                - Path=/api/v1/market/**,/api/v1/markets/**
+              filters:
+                - name: JwtAuthFilter
 
-        # Market WebSocket service
-        - id: market-websocket
-          uri: ws://localhost:8082
-          predicates:
-            - Path=/ws/**
-          filters:
-            - name: JwtAuthFilter
+            # Market WebSocket service
+            - id: market-websocket
+              uri: ws://localhost:8082
+              predicates:
+                - Path=/ws/**,/websocket/**
+              filters:
+                - name: JwtAuthFilter
 
-        # Order service (JWT required)
-        - id: order-service
-          uri: http://localhost:8083
-          predicates:
-            - Path=/api/v1/orders/**
-          filters:
-            - name: JwtAuthFilter
+            # Order service (JWT required)
+            - id: order-service
+              uri: http://localhost:8083
+              predicates:
+                - Path=/api/v1/orders/**
+              filters:
+                - name: JwtAuthFilter
 
-        # Portfolio service (JWT required)
-        - id: portfolio-service
-          uri: http://localhost:8084
-          predicates:
-            - Path=/api/v1/portfolio/**
-          filters:
-            - name: JwtAuthFilter
+            # Portfolio service (JWT required)
+            - id: portfolio-service
+              uri: http://localhost:8084
+              predicates:
+                - Path=/api/v1/portfolio/**
+              filters:
+                - name: JwtAuthFilter
 
 server:
   port: 8080
 
 jwt:
-  secret: ${JWT_SECRET}
+  secret: m6upa2c1CFtYA9DqgOqLOSD8mGkmLXXcW5RO3Khc1Jc
+  expiration: 86400000
+  refresh-expiration: 604800000
 
 management:
   endpoints:

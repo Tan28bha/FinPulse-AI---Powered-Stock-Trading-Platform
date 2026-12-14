@@ -75,7 +75,7 @@ public class PortfolioEventConsumer {
 //            already holding this stock -> update average price
             int newQuantity = holding.getQuantity() + quantity;
             BigDecimal newInvested = holding.getTotalInvested().add(price.multiply(BigDecimal.valueOf(quantity)));
-            BigDecimal newAvgPrice = newInvested.divide(BigDecimal.valueOf(quantity), 2, RoundingMode.HALF_UP);
+            BigDecimal newAvgPrice = newInvested.divide(BigDecimal.valueOf(newQuantity), 2, RoundingMode.HALF_UP);
             holding.setQuantity(newQuantity);
             holding.setTotalInvested(newInvested);
             holding.setAverageBuyPrice(newAvgPrice);
@@ -93,7 +93,7 @@ public class PortfolioEventConsumer {
 
         Holding holding = holdingRepository
                 .findByUserIdAndSymbol(userId, symbol)
-                .orElseThrow(() -> new RuntimeException("Holding not found" + symbol));
+                .orElse(null);
 
         if (holding == null) {
             log.warn("Holding not found for user: {}, symbol: {}",

@@ -1,10 +1,11 @@
 package com.trading.orderservice.repository;
 
-import jakarta.persistence.criteria.Order;
+import com.trading.orderservice.entity.order;
+import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 
-public interface OrderRepository {
+public interface OrderRepository extends JpaRepository<order, String> {
 
-    List<Order> findByUserIdOrderByCreatedAtDesc(String userId);
+    List<order> findByUserIdOrderByCreatedAtDesc(String userId);
 }

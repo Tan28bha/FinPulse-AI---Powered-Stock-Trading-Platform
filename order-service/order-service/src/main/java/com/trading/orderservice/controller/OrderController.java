@@ -1,8 +1,8 @@
 package com.trading.orderservice.controller;
 
 import com.trading.orderservice.dto.OrderRequest;
+import com.trading.orderservice.entity.order;
 import com.trading.orderservice.service.OrderService;
-import jakarta.persistence.criteria.Order;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,7 +22,7 @@ public class OrderController {
 
 
     @PostMapping
-    public ResponseEntity<Order> placeOrder(@RequestHeader("X-User-Id") String userId, @Valid @RequestBody OrderRequest request) {
+    public ResponseEntity<order> placeOrder(@RequestHeader("X-User-Id") String userId, @Valid @RequestBody OrderRequest request) {
 
         request.setUserId(userId);
         return ResponseEntity.status(HttpStatus.CREATED).body(orderService.placeOrder(request));
@@ -30,22 +30,22 @@ public class OrderController {
     }
 
     @GetMapping("/{orderId}")
-    public ResponseEntity<Order> getOrder(
+    public ResponseEntity<order> getOrder(
         @PathVariable String orderId,
                 @RequestHeader("X-User-Id") String userId){
-        Order order =orderService.getOrder(orderId);
+        order existingOrder = orderService.getOrder(orderId);
 
-        if(!order.getUserId().equals(userId)){
+        if(!existingOrder.getUserId().equals(userId)){
             return ResponseEntity.status(403).build();
         }
-        return ResponseEntity.ok(order);
+        return ResponseEntity.ok(existingOrder);
 
     }
 
     @GetMapping("/my-orders")
-    public ResponseEntity<List<Order>> getMyOrder(@RequestHeader("X-User-Id") String userId){
+    public ResponseEntity<List<order>> getMyOrder(@RequestHeader("X-User-Id") String userId){
         return ResponseEntity.ok(
-                orderService.getMyOrders(userId)
+                orderService.getUserOrders(userId)
         );
     }
 }

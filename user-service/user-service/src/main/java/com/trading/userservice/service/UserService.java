@@ -9,7 +9,6 @@ import com.trading.userservice.entity.User;
 import com.trading.userservice.repository.UserRepository;
 
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 
@@ -22,7 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.security.Key;
+import javax.crypto.SecretKey;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
@@ -67,8 +66,8 @@ public class UserService {
         user.setPassword(passwordEncoder.encode(request.getPassword()));
 
         user.setWalletBalance(
-                request.getInitialDeposit() != null
-                        ? request.getInitialDeposit()
+                request.getWalletBalance() != null
+                        ? request.getWalletBalance()
                         : BigDecimal.valueOf(10000)
         );
 
@@ -191,6 +190,24 @@ public class UserService {
     }
 
 
+    // Credit funds
+    public UserResponse creditFunds(String userId, BigDecimal amount) {
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException(
+                        "User not found: " + userId
+                ));
+
+        user.setWalletBalance(user.getWalletBalance().add(amount));
+
+        User savedUser = userRepository.save(user);
+
+        log.info("Funds credited: {} to user: {}", amount, userId);
+
+        return mapToResponse(savedUser);
+    }
+
+
     // Generate access token
     private String generateAccessToken(String userId, String email) {
 
@@ -224,7 +241,7 @@ public class UserService {
 
 
     // Generate signing key
-    private Key getSignInKey() {
+    private SecretKey getSignInKey() {
 
         byte[] keyBytes = Decoders.BASE64.decode(secret);
 

@@ -21,13 +21,13 @@ spring:
     bootstrap-servers: localhost:9092
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
 
 server:
   port: 8081
 
 jwt:
-  secret: ${JWT_SECRET}
+  secret: m6upa2c1CFtYA9DqgOqLOSD8mGkmLXXcW5RO3Khc1Jc
   expiration: 86400000
   refresh-expiration: 604800000
 

@@ -28,7 +28,7 @@ public class MarketDataController {
     @GetMapping("/stocks")
     public ResponseEntity<List<StockPrice>> getAllStocks(){
         return ResponseEntity.ok(
-                marketDataService.getAllPrice());
+                marketDataService.getAllPrices());
     }
 
 //     get current price for specific stock
