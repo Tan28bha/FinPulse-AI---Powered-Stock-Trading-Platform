@@ -36,11 +36,6 @@ A microservices backend that models the core workflows of an online brokerage: a
 - [Author](#author)
 
 ---
-
-## Overview
-
-FinPulse is a learning-focused implementation of the backend of a stock trading application. It is split into independently deployable services so that user management, market data, order execution, and portfolio processing can evolve separately, and it uses **Kafka** for asynchronous communication between them.
-
 **Highlights**
 
 - Service-oriented design with an API Gateway as the single entry point
@@ -49,8 +44,6 @@ FinPulse is a learning-focused implementation of the backend of a stock trading 
 - Buy/sell order flow that coordinates wallet operations and publishes events
 - Event-driven portfolio updates (holdings, average price, P&L)
 - Dockerized local infrastructure (MySQL, Redis, Kafka)
-
-> **Note:** FinPulse is an educational/demo project. It is not connected to real markets or real money. See [Design Considerations](#design-considerations) for what a production system would additionally require.
 
 ---
 
@@ -187,8 +180,6 @@ Each data-owning service has its own MySQL schema. Services interact synchronous
 3. The order is processed and the wallet is credited with the proceeds.
 4. An order event is published to Kafka.
 5. Portfolio Service updates holding quantity and related values.
-
-> These are the intended logical flows. See [Design Considerations](#design-considerations) for the guarantees a production system needs around atomicity, idempotency, and failure compensation.
 
 ---
 
