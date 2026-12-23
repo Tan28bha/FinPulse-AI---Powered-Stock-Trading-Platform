@@ -58,7 +58,7 @@ public class JwtAuthFilter extends AbstractGatewayFilterFactory<JwtAuthFilter.Co
             }
 
             // Validate Bearer format
-            if (!authHeader.startsWith("Bearer ")) {
+            if (!authHeader.startsWith("Bearer")) {
                 return unauthorizedResponse(exchange,
                         "Invalid Authorization format");
             }
