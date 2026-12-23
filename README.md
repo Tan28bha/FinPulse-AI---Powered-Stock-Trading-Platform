@@ -1,38 +1,60 @@
-# FinPulse — Real-Time Stock Trading Platform
+<div align="center">
 
-A microservices-based stock trading platform built with **Java, Spring Boot, Apache Kafka, MySQL, Redis, WebSockets, and Python**. The system is designed to support user accounts, wallet operations, stock price updates, order processing, portfolio tracking, and event-driven notifications.
+# 📈 FinPulse
 
-> **Project status:** This README describes the architecture and workflows covered by the project tutorial. Update service names, environment variables, API paths, and implemented features to match the exact state of your repository before publishing.
+### Event-Driven Stock Trading Platform built on Java, Spring Boot & Kafka
+
+A microservices backend that models the core workflows of an online brokerage: accounts, wallets, live market prices, order execution, portfolio tracking, and asynchronous event processing.
+
+![Java](https://img.shields.io/badge/Java-ED8B00?style=flat&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-6DB33F?style=flat&logo=springboot&logoColor=white)
+![Apache Kafka](https://img.shields.io/badge/Apache_Kafka-231F20?style=flat&logo=apachekafka&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-4479A1?style=flat&logo=mysql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-DC382D?style=flat&logo=redis&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)
+
+</div>
+
+---
 
 ## Table of Contents
 
-- [Overview](#overview)
+- [Features](#features)
 - [Architecture](#architecture)
 - [Services](#services)
-- [Technology Stack](#technology-stack)
+- [Tech Stack](#tech-stack)
 - [Key Workflows](#key-workflows)
 - [Getting Started](#getting-started)
 - [Configuration](#configuration)
-- [API Overview](#api-overview)
+- [API Reference](#api-reference)
 - [Kafka Events](#kafka-events)
-- [Engineering Notes](#engineering-notes)
-- [Future Improvements](#future-improvements)
+- [Author](#author)
 
-## Overview
+---
+**Highlights**
 
-FinPulse models the core backend workflows of an online stock trading application:
+- Service-oriented design with an API Gateway as the single entry point
+- JWT authentication with BCrypt password hashing
+- Simulated live prices cached in Redis and pushed to clients over WebSockets
+- Buy/sell order flow that coordinates wallet operations and publishes events
+- Event-driven portfolio updates (holdings, average price, P&L)
+- Dockerized local infrastructure (MySQL, Redis, Kafka)
 
-- User registration, login, and profile management
-- Wallet balance management
-- Stock listing and simulated live price updates
-- Buy and sell order processing
-- Portfolio holdings and profit/loss tracking
-- Real-time market price delivery over WebSockets
-- Asynchronous communication between services using Kafka
-- API routing and JWT-based authentication
-- A Python AI service intended for fraud/anomaly detection, such as identifying suspicious trading patterns
+---
 
-The platform uses independently deployable services so that user management, market data, order execution, and portfolio processing can evolve separately.
+## Features
+
+| Area | Capabilities |
+|---|---|
+| **Accounts** | Registration, login, profile retrieval, wallet balance management |
+| **Market data** | Stock listings, scheduled simulated price updates, Redis caching, WebSocket broadcast |
+| **Orders** | Buy/sell APIs, request validation, wallet funds check, order persistence |
+| **Portfolio** | Holdings, average purchase price, current valuation, profit/loss |
+| **Messaging** | Kafka-based events between services (user registration, orders) |
+| **Security** | JWT-based auth at the gateway, BCrypt-hashed passwords |
+
+---
 
 ## Architecture
 
@@ -59,127 +81,113 @@ flowchart TD
     Kafka --> AI[Python AI Service]
 ```
 
-The diagram is a logical view. Configure the actual database schemas, Kafka topics, and service-to-service routes according to the implementation in your repository.
+Each data-owning service has its own MySQL schema. Services interact synchronously (REST via OpenFeign) where an immediate answer is needed, and asynchronously (Kafka) where they only need to react to events.
+
+---
 
 ## Services
 
-| Service | Responsibility | Main technologies |
+| Service | Responsibility | Key technologies |
 |---|---|---|
-| API Gateway | Central entry point, request routing, and authentication integration | Spring Cloud Gateway, JWT |
-| User Service | Registration, login, profiles, and wallet balance operations | Spring Boot, Spring Data JPA, MySQL, BCrypt |
-| Market Data Service | Stock data, simulated price changes, caching, and live updates | Spring Boot, Redis, WebSocket |
-| Order Service | Buy/sell order APIs, order validation, wallet interaction, and event publishing | Spring Boot, MySQL, OpenFeign, Kafka |
-| Portfolio Service | Holdings, average purchase price, current valuation, and P&L | Spring Boot, MySQL, Kafka |
-| Notification Service | Consumes relevant events and handles notification workflows | Spring Boot, Kafka |
-| AI Service | Intended fraud/anomaly analysis for suspicious trading behaviour | Python |
+| **API Gateway** | Single entry point, routing, JWT authentication | Spring Cloud Gateway, JWT |
+| **User Service** | Registration, login, profiles, wallet operations | Spring Boot, Spring Data JPA, MySQL, BCrypt |
+| **Market Data Service** | Stock data, simulated price ticks, caching, live updates | Spring Boot, Redis, WebSocket |
+| **Order Service** | Buy/sell APIs, validation, wallet interaction, event publishing | Spring Boot, MySQL, OpenFeign, Kafka |
+| **Portfolio Service** | Holdings, average price, valuation, P&L | Spring Boot, MySQL, Kafka |
+| **Notification Service** | Consumes application events and handles notifications | Spring Boot, Kafka |
+| **AI Service** *(planned)* | Fraud / anomaly detection on trading behaviour | Python |
+
+<details>
+<summary><b>Service details</b></summary>
 
 ### User Service
-
-- Stores user identity and account details.
-- Hashes passwords using BCrypt.
-- Exposes registration, login, profile, and wallet endpoints.
-- Publishes a user-registration event to Kafka.
+- Stores user identity and account details
+- Hashes passwords with BCrypt
+- Exposes registration, login, profile, and wallet endpoints
+- Publishes a registration event to Kafka
 
 ### Market Data Service
-
-- Provides stock information and price data.
-- Uses Redis to cache frequently accessed market data.
-- Simulates price updates on a scheduled interval.
-- Broadcasts price updates to connected clients using WebSockets.
+- Serves stock information and price data
+- Caches frequently accessed data in Redis
+- Simulates price changes on a scheduled interval
+- Broadcasts updates to connected clients over WebSockets
 
 ### Order Service
-
-- Accepts buy and sell requests.
-- Validates order details and available wallet funds.
-- Coordinates wallet operations with the User Service.
-- Persists order records and publishes order events to Kafka.
+- Accepts buy and sell requests
+- Validates order details and available wallet funds
+- Coordinates wallet operations with the User Service
+- Persists orders and publishes order events to Kafka
 
 ### Portfolio Service
+- Consumes buy/sell events
+- Maintains holdings and average purchase price
+- Computes portfolio valuation and profit/loss from available market prices
 
-- Consumes buy/sell events.
-- Maintains stock holdings and average purchase price.
-- Calculates portfolio valuation and profit/loss using available market prices.
+### Notification Service
+- Consumes application events from Kafka and handles notification workflows
 
-### Notification and AI Services
+### AI Service (planned)
+- Intended to analyse potentially suspicious trading activity. See [Project Status](#project-status).
 
-- The Notification Service consumes application events from Kafka.
-- The Python AI Service is part of the high-level architecture for analysing potentially suspicious trading activity. Document specific models, features, endpoints, and evaluation results here only after they are implemented and tested.
+</details>
 
-## Technology Stack
+---
 
-**Backend**
-- Java
-- Spring Boot
-- Spring Data JPA / Hibernate
-- Spring Cloud Gateway
-- OpenFeign
-- Python
+## Tech Stack
 
-**Messaging and real-time communication**
-- Apache Kafka
-- WebSockets
+| Layer | Technologies |
+|---|---|
+| **Backend** | Java, Spring Boot, Spring Data JPA / Hibernate, Spring Cloud Gateway, OpenFeign |
+| **Messaging & real-time** | Apache Kafka, WebSockets |
+| **Storage & caching** | MySQL, Redis |
+| **Security** | JWT, BCrypt |
+| **AI service** | Python |
+| **Build & deploy** | Maven, Docker, Docker Compose |
+| **Tooling** | Git, Postman |
 
-**Storage and caching**
-- MySQL
-- Redis
-
-**Security**
-- JWT authentication
-- BCrypt password hashing
-
-**Development and deployment**
-- Maven
-- Docker
-- Docker Compose
-- Postman
+---
 
 ## Key Workflows
 
 ### 1. User registration
-
 1. Client submits registration details through the API Gateway.
-2. User Service validates the request and checks whether the email is already registered.
-3. Password is hashed using BCrypt.
-4. User information and initial wallet balance are stored in MySQL.
-5. User Service publishes a registration event to Kafka.
+2. User Service validates the request and checks that the email is not already registered.
+3. The password is hashed with BCrypt.
+4. User details and the initial wallet balance are stored in MySQL.
+5. A registration event is published to Kafka.
 
 ### 2. Live market data
-
-1. Market Data Service retrieves or maintains stock price data.
+1. Market Data Service maintains stock price data.
 2. Redis caches frequently accessed values.
 3. A scheduled task simulates price changes.
 4. Updated prices are broadcast to connected clients over WebSockets.
 
 ### 3. Buy order
-
 1. Client submits a buy order.
 2. Order Service validates the stock, quantity, and order details.
-3. The required amount is calculated using the applicable price.
+3. The required amount is calculated from the applicable price.
 4. User Service is called to deduct wallet funds.
 5. Order Service persists the order and publishes an order event.
 6. Portfolio Service consumes the event and updates the user's holdings.
 
 ### 4. Sell order
-
 1. Client submits a sell order.
-2. Order Service validates the requested quantity against available holdings.
-3. The order is processed and the wallet is credited with the sale proceeds.
+2. Order Service validates the quantity against available holdings.
+3. The order is processed and the wallet is credited with the proceeds.
 4. An order event is published to Kafka.
-5. Portfolio Service updates the holding quantity and related portfolio values.
+5. Portfolio Service updates holding quantity and related values.
 
-> These are the intended logical flows. A production-grade trading system needs stronger guarantees around atomicity, idempotency, order state transitions, concurrency, and compensation when a downstream operation fails.
+---
 
 ## Getting Started
 
 ### Prerequisites
 
-Install the following tools:
-
-- JDK version compatible with the Spring Boot version used by the services
+- JDK compatible with the Spring Boot version used by the services
 - Maven
-- Docker Desktop or Docker Engine with Docker Compose
+- Docker and Docker Compose
 - Git
-- Postman or another API client
+- Postman (or any API client)
 
 ### 1. Clone the repository
 
@@ -188,11 +196,9 @@ git clone https://github.com/Tan28bha/FinPulse-AI---Powered-Stock-Trading-Platfo
 cd FinPulse-AI---Powered-Stock-Trading-Platform
 ```
 
-### 2. Configure environment variables
+### 2. Set environment variables
 
-Create a local `.env` file or configure the variables in your deployment environment. Do not commit credentials.
-
-Example variable names (adapt these to your `application.yml` and Compose files):
+Create a local `.env` file (never commit it). Adapt the names to your `application.yml` and Compose files:
 
 ```env
 MYSQL_ROOT_PASSWORD=change-me
@@ -209,80 +215,85 @@ JWT_SECRET=replace-with-a-long-random-secret
 
 ### 3. Start infrastructure
 
-If your repository contains a Docker Compose file for the infrastructure, start it from the directory containing that file:
-
 ```bash
 docker compose up -d
-```
-
-Check container status:
-
-```bash
 docker compose ps
 ```
 
-The tutorial's local infrastructure includes MySQL, Redis, and Kafka. Verify the actual service definitions and exposed ports in your Compose file.
+This brings up MySQL, Redis, and Kafka. Check your Compose file for the exact service definitions and exposed ports.
 
-### 4. Build the services
+### 4. Build and run the services
 
-Run Maven from each Spring Boot service directory:
-
-```bash
-mvn clean package -DskipTests
-```
-
-Run tests before deployment when the project test suite is available:
+From each Spring Boot service directory:
 
 ```bash
-mvn test
+mvn clean package -DskipTests   # build
+mvn test                        # run tests, where available
+mvn spring-boot:run             # start the service
 ```
 
-Start each service using the command appropriate to its module:
+Start the services in a sensible order: infrastructure → User, Market Data, Order, Portfolio, Notification → API Gateway.
 
-```bash
-mvn spring-boot:run
-```
+The Python AI service is not part of the standard startup (see [Project Status](#project-status)).
 
-Start the Python AI service separately using its own dependency and startup instructions, if implemented.
+---
 
 ## Configuration
 
-Each service should have its own configuration file, typically `src/main/resources/application.yml`.
+Each service has its own `src/main/resources/application.yml`. Common settings:
 
-Common configuration areas include:
-
-- Service name and HTTP port
-- MySQL JDBC URL, username, and password
-- Redis host and port
-- Kafka bootstrap server and consumer group
-- Inter-service base URLs
-- JWT signing secret and token expiry settings
+| Setting | Purpose |
+|---|---|
+| Service name and HTTP port | Identity and routing |
+| MySQL URL, username, password | Persistence |
+| Redis host and port | Market data cache |
+| Kafka bootstrap servers, consumer group | Messaging |
+| Inter-service base URLs | Feign clients |
+| JWT secret and token expiry | Authentication |
 
 Use environment variables or a secrets manager for credentials. Never store production secrets in source control.
 
-## API Overview
+---
 
-The following User Service routes are described in the project implementation. Confirm the final route mappings in your controllers before using them.
+## API Reference
+
+### User Service
+
+Confirm final route mappings in the controllers before relying on them.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/v1/users/register` | Register a user |
-| POST | `/api/v1/users/login` | Authenticate a user |
-| GET | `/api/v1/users/me` | Retrieve the current user's profile |
-| GET | `/api/v1/users/{userId}` | Retrieve a user by ID for service-level use |
-| POST | `/api/v1/users/{userId}/funds/add?amount={amount}` | Add funds |
-| POST | `/api/v1/users/{userId}/funds/deduct?amount={amount}` | Deduct funds |
-| POST | `/api/v1/users/{userId}/funds/credit?amount={amount}` | Credit funds |
+| `POST` | `/api/v1/users/register` | Register a user |
+| `POST` | `/api/v1/users/login` | Authenticate a user |
+| `GET` | `/api/v1/users/me` | Get the current user's profile |
+| `GET` | `/api/v1/users/{userId}` | Get a user by ID (service-level use) |
+| `POST` | `/api/v1/users/{userId}/funds/add?amount={amount}` | Add funds |
+| `POST` | `/api/v1/users/{userId}/funds/deduct?amount={amount}` | Deduct funds |
+| `POST` | `/api/v1/users/{userId}/funds/credit?amount={amount}` | Credit funds |
 
-Add the Market Data, Order, Portfolio, and Gateway endpoints from the corresponding controllers as they are finalized.
+Market Data, Order, Portfolio, and Gateway endpoints will be added here as they are finalized.
+
+### Example request
+
+```bash
+curl -X POST http://localhost:8080/api/v1/users/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "trader@example.com", "password": "your-password"}'
+```
+
+*(Adjust the host, port, and request body to match your gateway and DTOs.)*
+
+---
 
 ## Kafka Events
 
-The implementation includes event-driven communication. The User Service publishes a registration event to the `user.registered` topic.
+| Topic | Producer | Consumers | Description |
+|---|---|---|---|
+| `user.registered` | User Service | Notification Service | Emitted after a user is created |
 
-Order and portfolio event names and payload schemas should be documented from the actual producer and consumer code. Keep event contracts versioned and consistent across services.
+Order and portfolio topics and their payload schemas will be documented from the producer and consumer code. Event contracts should be versioned and kept consistent across services.
 
-Example event payload shape for user registration:
+**`user.registered` payload**
 
 ```json
 {
@@ -294,36 +305,33 @@ Example event payload shape for user registration:
 }
 ```
 
-## Engineering Notes
+---
 
-Before treating this as a production trading platform, consider implementing and testing:
 
-- Atomic order and wallet updates, ideally with a clearly defined transaction or saga strategy
-- Idempotency keys to prevent duplicate order execution
-- Optimistic/pessimistic locking for concurrent wallet and holding updates
-- Strict JWT validation and authorization at trusted service boundaries
-- Validation of positive quantities, prices, and monetary amounts
-- Consistent decimal precision and currency handling
-- Kafka retry, dead-letter topic, and duplicate-event handling
-- Observability through structured logs, metrics, tracing, and health checks
-- Automated unit, integration, and end-to-end tests
-- Rate limiting and abuse protection at the gateway
 
-The project is an educational/demo implementation unless these safeguards have been implemented and verified.
+---
 
-## Future Improvements
+## Design Considerations
 
-- Implement and evaluate the AI fraud/anomaly detection pipeline.
-- Add limit orders, market orders, order status tracking, and cancellation.
-- Add a durable event/outbox pattern for reliable event publishing.
-- Add integration tests using containerized MySQL, Redis, and Kafka.
-- Add CI/CD and cloud deployment automation.
-- Add monitoring dashboards and distributed tracing.
-- Build a frontend dashboard for live prices, order history, and portfolio analytics.
+FinPulse demonstrates the architecture; a production trading system would additionally need:
+
+- **Atomicity:** a defined transaction or saga strategy for order + wallet updates
+- **Idempotency:** idempotency keys to prevent duplicate order execution
+- **Concurrency:** optimistic/pessimistic locking on wallet and holding updates
+- **Security:** strict JWT validation and authorization at trusted service boundaries
+- **Validation:** positive quantities, prices, and amounts; consistent decimal precision
+- **Resilience:** Kafka retries, dead-letter topics, and duplicate-event handling
+- **Observability:** structured logs, metrics, tracing, and health checks
+- **Testing:** unit, integration, and end-to-end tests
+- **Protection:** rate limiting and abuse prevention at the gateway
+
+---
+
+---
 
 ## Author
 
 **Tanmay Bhadauria**
 
-- GitHub: [Tan28bha](https://github.com/Tan28bha)
-- Project: [FinPulse — AI-Powered Stock Trading Platform](https://github.com/Tan28bha/FinPulse-AI---Powered-Stock-Trading-Platform)
+- GitHub: [@Tan28bha](https://github.com/Tan28bha)
+- Project: [FinPulse](https://github.com/Tan28bha/FinPulse-AI---Powered-Stock-Trading-Platform)
