@@ -48,8 +48,6 @@ spring:
               uri: ws://localhost:8082
               predicates:
                 - Path=/ws/**,/websocket/**
-              filters:
-                - name: JwtAuthFilter
 
             # Order service (JWT required)
             - id: order-service
@@ -64,6 +62,22 @@ spring:
               uri: http://localhost:8084
               predicates:
                 - Path=/api/v1/portfolio/**
+              filters:
+                - name: JwtAuthFilter
+
+            # Notification service (JWT required)
+            - id: notification-service
+              uri: http://localhost:8085
+              predicates:
+                - Path=/api/v1/notifications/**
+              filters:
+                - name: JwtAuthFilter
+
+            # AI risk & analytics service (JWT required)
+            - id: ai-service
+              uri: http://localhost:8086
+              predicates:
+                - Path=/api/v1/ai/**
               filters:
                 - name: JwtAuthFilter
 

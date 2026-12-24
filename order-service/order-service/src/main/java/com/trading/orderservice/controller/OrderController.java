@@ -48,4 +48,18 @@ public class OrderController {
                 orderService.getUserOrders(userId)
         );
     }
+
+    @PostMapping("/{orderId}/approve")
+    public ResponseEntity<order> approveOrder(
+            @PathVariable String orderId,
+            @RequestHeader("X-User-Id") String userId) {
+        return ResponseEntity.ok(orderService.approveFlaggedOrder(orderId, userId));
+    }
+
+    @PostMapping("/{orderId}/reject")
+    public ResponseEntity<order> rejectOrder(
+            @PathVariable String orderId,
+            @RequestHeader("X-User-Id") String userId) {
+        return ResponseEntity.ok(orderService.rejectFlaggedOrder(orderId, userId));
+    }
 }

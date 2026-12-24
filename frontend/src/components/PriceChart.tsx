@@ -1,15 +1,16 @@
 import { useState } from 'react';
-import type { PricePoint, StockPrice } from '../types/trading';
+import type { PricePoint, StockMetadata, StockPrice } from '../types/trading';
 
 interface PriceChartProps {
   stock: StockPrice | undefined;
+  metadata: StockMetadata | undefined;
   history: PricePoint[];
 }
 
 const fmtCurrency = (val: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
 
-export function PriceChart({ stock, history }: PriceChartProps) {
+export function PriceChart({ stock, metadata, history }: PriceChartProps) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   if (!stock) {
@@ -52,7 +53,8 @@ export function PriceChart({ stock, history }: PriceChartProps) {
 
   const isPositive = stock.change >= 0;
   const strokeColor = isPositive ? '#10b981' : '#f43f5e';
-  const activeCoord = hoverIdx !== null && coords[hoverIdx] ? coords[hoverIdx] : coords[coords.length - 1];
+  const activeCoord =
+    hoverIdx !== null && coords[hoverIdx] ? coords[hoverIdx] : coords[coords.length - 1];
 
   const gridLevels = [0.2, 0.4, 0.6, 0.8].map((ratio) => {
     const y = ratio * H;
@@ -67,6 +69,11 @@ export function PriceChart({ stock, history }: PriceChartProps) {
           <div className="chart-symbol-row">
             <span className="chart-symbol">{stock.symbol}</span>
             <span className="chart-company">{stock.companyName}</span>
+            {metadata && (
+              <span className="brand-tag mono">
+                {metadata.exchange} • {metadata.currency}
+              </span>
+            )}
           </div>
           <div className="chart-price-block">
             <span className="chart-live-price mono">{fmtCurrency(stock.price)}</span>

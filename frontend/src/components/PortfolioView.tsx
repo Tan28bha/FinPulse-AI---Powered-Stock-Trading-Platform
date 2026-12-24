@@ -1,7 +1,10 @@
-import { RefreshCw, TrendingUp } from 'lucide-react';
-import type { Portfolio, StockPrice } from '../types/trading';
+import { useEffect, useState } from 'react';
+import { RefreshCw, Sparkles, TrendingUp } from 'lucide-react';
+import { api } from '../services/api';
+import type { Portfolio, PortfolioInsights, StockPrice } from '../types/trading';
 
 interface PortfolioViewProps {
+  token: string;
   portfolio: Portfolio | null;
   stockMap: Record<string, StockPrice>;
   cashBalance: number;
@@ -14,6 +17,7 @@ const fmtCurrency = (val: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
 
 export function PortfolioView({
+  token,
   portfolio,
   stockMap,
   cashBalance,
@@ -21,9 +25,9 @@ export function PortfolioView({
   onRefresh,
   onTradeSymbol,
 }: PortfolioViewProps) {
+  const [insights, setInsights] = useState<PortfolioInsights | null>(null);
   const holdings = portfolio?.holdings ?? [];
 
-  // Recompute live valuation using WebSocket prices when available
   const liveHoldings = holdings.map((h) => {
     const livePrice = stockMap[h.symbol]?.price ?? h.currentPrice;
     const currentValue = livePrice * h.quantity;
@@ -44,6 +48,36 @@ export function PortfolioView({
   const totalPnlPct = totalInvested > 0 ? (totalPnl / totalInvested) * 100 : 0;
   const netEquity = cashBalance + holdingsValue;
   const isProfit = totalPnl >= 0;
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getPortfolioInsights(
+        {
+          cashBalance,
+          totalInvested,
+          currentValue: holdingsValue,
+          holdings: liveHoldings.map((h) => ({
+            symbol: h.symbol,
+            quantity: h.quantity,
+            currentValue: h.liveValue,
+            invested: h.invested,
+            pnlPercent: h.livePnlPercent,
+          })),
+        },
+        token
+      )
+      .then((res) => {
+        if (!cancelled) setInsights(res);
+      })
+      .catch(() => {
+        if (!cancelled) setInsights(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [cashBalance, totalInvested, holdingsValue, holdings.length, token]);
 
   return (
     <div>
@@ -75,6 +109,62 @@ export function PortfolioView({
           <div className="kpi-sub mono">{liveHoldings.length} active positions</div>
         </div>
       </div>
+
+      {insights && (
+        <section className="ai-insights-panel">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="panel-title">
+              <Sparkles size={15} style={{ color: 'var(--accent)' }} />
+              AI Portfolio Analytics (ai-service)
+            </span>
+            <span
+              className={`status-pill mono ${
+                insights.concentrationRisk === 'HIGH'
+                  ? 'status-failed'
+                  : insights.concentrationRisk === 'MEDIUM'
+                    ? 'status-pending'
+                    : 'status-executed'
+              }`}
+            >
+              CONCENTRATION: {insights.concentrationRisk}
+            </span>
+          </div>
+
+          <div className="ai-insights-grid">
+            <div>
+              <div className="kpi-label">Diversification Score</div>
+              <div className="kpi-value mono" style={{ fontSize: '1.35rem', marginTop: 4 }}>
+                {insights.diversificationScore} / 100
+              </div>
+              {insights.topHoldingSymbol && (
+                <div className="kpi-sub mono">
+                  Top: {insights.topHoldingSymbol} ({insights.topHoldingWeightPct}%)
+                </div>
+              )}
+            </div>
+            <div>
+              <div className="kpi-label" style={{ marginBottom: 6 }}>
+                Observations
+              </div>
+              <ul className="ai-risk-flags">
+                {insights.insights.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <div className="kpi-label" style={{ marginBottom: 6 }}>
+                Recommendations
+              </div>
+              <ul className="ai-risk-flags">
+                {insights.recommendations.map((rec) => (
+                  <li key={rec}>{rec}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="panel">
         <div className="panel-header">

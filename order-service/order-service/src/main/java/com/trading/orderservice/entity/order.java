@@ -46,6 +46,18 @@ public class order {
 
     private String failureReason;
 
+    private Double riskScore;
+
+    private String riskLevel;
+
+    private String riskAction;
+
+    @Column(length = 500)
+    private String riskFlags;
+
+    @Column(length = 1000)
+    private String riskSummary;
+
     @CreationTimestamp
     private LocalDateTime createdAt;
 

@@ -1,11 +1,14 @@
-import { useState } from 'react';
-import { Zap } from 'lucide-react';
-import type { OrderType, PortfolioHolding, StockPrice } from '../types/trading';
+import { useEffect, useState } from 'react';
+import { ShieldAlert, ShieldCheck, Zap } from 'lucide-react';
+import { api } from '../services/api';
+import type { OrderRiskAnalysis, OrderType, PortfolioHolding, StockPrice } from '../types/trading';
 
 interface OrderTicketProps {
+  token: string;
   stock: StockPrice | undefined;
   cashBalance: number;
   holding: PortfolioHolding | undefined;
+  totalPortfolioValue: number;
   onSubmitOrder: (symbol: string, type: OrderType, quantity: number) => Promise<void>;
 }
 
@@ -13,14 +16,17 @@ const fmtCurrency = (val: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
 
 export function OrderTicket({
+  token,
   stock,
   cashBalance,
   holding,
+  totalPortfolioValue,
   onSubmitOrder,
 }: OrderTicketProps) {
   const [side, setSide] = useState<OrderType>('BUY');
   const [quantity, setQuantity] = useState<number>(1);
   const [submitting, setSubmitting] = useState(false);
+  const [risk, setRisk] = useState<OrderRiskAnalysis | null>(null);
 
   const ownedShares = holding?.quantity ?? 0;
   const price = stock?.price ?? 0;
@@ -30,7 +36,46 @@ export function OrderTicket({
   const insufficientShares = side === 'SELL' && quantity > ownedShares;
   const invalidQty = !Number.isInteger(quantity) || quantity < 1;
 
-  const canSubmit = Boolean(stock) && !submitting && !invalidQty && !insufficientCash && !insufficientShares;
+  const canSubmit =
+    Boolean(stock) && !submitting && !invalidQty && !insufficientCash && !insufficientShares;
+
+  useEffect(() => {
+    if (!stock || quantity < 1) {
+      setRisk(null);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      api
+        .analyzeOrderRisk(
+          {
+            symbol: stock.symbol,
+            type: side,
+            quantity,
+            price: stock.price,
+            cashBalance,
+            currentHoldingQty: ownedShares,
+            totalPortfolioValue,
+            openPrice: stock.open,
+            highPrice: stock.high,
+            lowPrice: stock.low,
+          },
+          token
+        )
+        .then((res) => {
+          if (!cancelled) setRisk(res);
+        })
+        .catch(() => {
+          if (!cancelled) setRisk(null);
+        });
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [stock?.symbol, stock?.price, side, quantity, cashBalance, ownedShares, totalPortfolioValue, token]);
 
   const handlePlaceOrder = async () => {
     if (!stock || !canSubmit) return;
@@ -41,6 +86,13 @@ export function OrderTicket({
       setSubmitting(false);
     }
   };
+
+  const riskBadgeClass =
+    risk?.riskLevel === 'HIGH'
+      ? 'status-failed'
+      : risk?.riskLevel === 'MEDIUM'
+        ? 'status-pending'
+        : 'status-executed';
 
   return (
     <aside className="panel">
@@ -156,6 +208,45 @@ export function OrderTicket({
             <span className="mono">{fmtCurrency(estimatedTotal)}</span>
           </div>
         </div>
+
+        {risk && (
+          <div className="ai-risk-box">
+            <div className="ai-risk-head">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                {risk.anomalyDetected ? (
+                  <ShieldAlert size={14} style={{ color: 'var(--red-bright)' }} />
+                ) : (
+                  <ShieldCheck size={14} style={{ color: 'var(--accent)' }} />
+                )}
+                AI Risk Guard
+              </span>
+              <span className={`status-pill mono ${riskBadgeClass}`}>
+                {risk.riskLevel} ({risk.riskScore.toFixed(2)})
+              </span>
+            </div>
+            {(risk.ruleScore !== undefined || risk.modelScore !== undefined || risk.action) && (
+              <div
+                className="mono"
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  fontSize: '0.7rem',
+                  color: 'var(--text-muted)',
+                }}
+              >
+                <span>
+                  Rule {risk.ruleScore?.toFixed(2) ?? '—'} • ML {risk.modelScore?.toFixed(2) ?? '—'}
+                </span>
+                <span>{risk.action ?? ''}</span>
+              </div>
+            )}
+            <ul className="ai-risk-flags">
+              {(risk.reasons && risk.reasons.length > 0 ? risk.reasons : risk.flags).map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {insufficientCash && (
           <div className="warning-banner">

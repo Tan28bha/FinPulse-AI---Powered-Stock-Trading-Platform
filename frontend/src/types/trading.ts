@@ -19,6 +19,15 @@ export interface UserProfile {
   createdAt: string;
 }
 
+export interface StockMetadata {
+  symbol: string;
+  companyName: string;
+  initialPrice: number;
+  exchange: string;
+  currency: string;
+  active: boolean;
+}
+
 export interface StockPrice {
   symbol: string;
   companyName: string;
@@ -38,7 +47,7 @@ export interface PricePoint {
 }
 
 export type OrderType = 'BUY' | 'SELL';
-export type OrderStatus = 'PENDING' | 'EXECUTED' | 'FAILED';
+export type OrderStatus = 'PENDING' | 'FLAGGED_FOR_REVIEW' | 'EXECUTED' | 'FAILED' | 'REJECTED';
 
 export interface Order {
   id: string;
@@ -50,6 +59,11 @@ export interface Order {
   price: number;
   totalAmount: number;
   failureReason: string | null;
+  riskScore?: number | null;
+  riskLevel?: string | null;
+  riskAction?: string | null;
+  riskFlags?: string | null;
+  riskSummary?: string | null;
   createdAt: string;
   executedAt: string | null;
 }
@@ -80,6 +94,66 @@ export interface Portfolio {
   totalPnlPercent: number;
   isProfit: boolean;
   holdings: PortfolioHolding[];
+}
+
+export interface NotificationItem {
+  id: string;
+  userId: string;
+  category: string;
+  title: string;
+  message: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface OrderRiskAnalysis {
+  symbol: string;
+  riskScore: number;
+  ruleScore?: number;
+  modelScore?: number;
+  riskLevel: 'LOW' | 'MEDIUM' | 'HIGH';
+  action?: 'ALLOW' | 'MONITOR' | 'FLAG_FOR_REVIEW';
+  anomalyDetected: boolean;
+  flags: string[];
+  reasons?: string[];
+  summary: string;
+}
+
+export interface RiskAssessmentRecord {
+  eventId: string;
+  orderId: string;
+  userId: string;
+  symbol: string;
+  orderType: OrderType;
+  quantity: number;
+  price: number;
+  orderValue: number;
+  riskScore: number;
+  ruleScore: number;
+  modelScore: number;
+  riskLevel: 'LOW' | 'MEDIUM' | 'HIGH';
+  action: string;
+  flags: string[];
+  reasons: string[];
+  assessedAt: string;
+}
+
+export interface PortfolioInsights {
+  diversificationScore: number;
+  concentrationRisk: 'NONE' | 'LOW' | 'MEDIUM' | 'HIGH';
+  topHoldingSymbol: string | null;
+  topHoldingWeightPct: number;
+  insights: string[];
+  recommendations: string[];
+}
+
+export interface ServiceHealthItem {
+  id: string;
+  name: string;
+  port: number;
+  protocol: string;
+  status: 'UP' | 'DOWN';
+  latencyMs: number | null;
 }
 
 export interface ToastMessage {

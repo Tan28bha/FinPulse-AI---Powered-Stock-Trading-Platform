@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
-import type { PricePoint, StockPrice } from '../types/trading';
+import type { PricePoint, StockMetadata, StockPrice } from '../types/trading';
 import { api, ApiError } from '../services/api';
 
 const MAX_HISTORY_POINTS = 60;
@@ -10,6 +10,7 @@ export type TickDirection = 'up' | 'down' | 'flat';
 
 interface StreamState {
   stocks: Record<string, StockPrice>;
+  metadata: Record<string, StockMetadata>;
   history: Record<string, PricePoint[]>;
   flashes: Record<string, TickDirection>;
   wsConnected: boolean;
@@ -20,6 +21,7 @@ interface StreamState {
 export function useMarketStream(token: string | null, onUnauthorized: () => void) {
   const [state, setState] = useState<StreamState>({
     stocks: {},
+    metadata: {},
     history: {},
     flashes: {},
     wsConnected: false,
@@ -85,6 +87,7 @@ export function useMarketStream(token: string | null, onUnauthorized: () => void
     if (!token) {
       setState({
         stocks: {},
+        metadata: {},
         history: {},
         flashes: {},
         wsConnected: false,
@@ -139,12 +142,21 @@ export function useMarketStream(token: string | null, onUnauthorized: () => void
 
     const loadInitial = async () => {
       try {
-        const list = await api.getAllStocks(token);
+        const [list, metaList] = await Promise.all([
+          api.getAllStocks(token),
+          api.getStockList(token).catch(() => [] as StockMetadata[]),
+        ]);
         if (cancelled) return;
 
         setState((prev) => {
           const nextStocks: Record<string, StockPrice> = {};
+          const nextMeta: Record<string, StockMetadata> = { ...prev.metadata };
           const nextHistory = { ...prev.history };
+
+          metaList.forEach((m) => {
+            nextMeta[m.symbol] = m;
+          });
+
           list.forEach((item) => {
             nextStocks[item.symbol] = item;
             if (!nextHistory[item.symbol] || nextHistory[item.symbol].length === 0) {
@@ -157,6 +169,7 @@ export function useMarketStream(token: string | null, onUnauthorized: () => void
           return {
             ...prev,
             stocks: nextStocks,
+            metadata: nextMeta,
             history: nextHistory,
             loading: false,
             error: null,
@@ -185,7 +198,6 @@ export function useMarketStream(token: string | null, onUnauthorized: () => void
 
     loadInitial();
 
-    // Fallback polling when WebSocket is disconnected
     const pollInterval = window.setInterval(() => {
       if (!clientRef.current?.connected) {
         loadInitial();
@@ -207,6 +219,7 @@ export function useMarketStream(token: string | null, onUnauthorized: () => void
   return {
     stocks: Object.values(state.stocks).sort((a, b) => a.symbol.localeCompare(b.symbol)),
     stockMap: state.stocks,
+    metadataMap: state.metadata,
     history: state.history,
     flashes: state.flashes,
     wsConnected: state.wsConnected,

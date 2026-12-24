@@ -7,13 +7,17 @@ import { OrderTicket } from './components/OrderTicket';
 import { PortfolioView } from './components/PortfolioView';
 import { OrdersView } from './components/OrdersView';
 import { AddFundsModal } from './components/AddFundsModal';
+import { ServicesStatusModal } from './components/ServicesStatusModal';
 import { useMarketStream } from './hooks/useMarketStream';
 import { api, ApiError } from './services/api';
 import type {
   AuthResponse,
+  NotificationItem,
   Order,
   OrderType,
   Portfolio,
+  RiskAssessmentRecord,
+  ServiceHealthItem,
   ToastMessage,
   UserProfile,
 } from './types/trading';
@@ -29,6 +33,11 @@ export function App() {
   const [selectedSymbol, setSelectedSymbol] = useState<string>('AAPL');
   const [portfolio, setPortfolio] = useState<Portfolio | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [assessments, setAssessments] = useState<RiskAssessmentRecord[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [servicesHealth, setServicesHealth] = useState<ServiceHealthItem[]>([]);
+  const [checkingHealth, setCheckingHealth] = useState(false);
+  const [showServicesModal, setShowServicesModal] = useState(false);
   const [syncingData, setSyncingData] = useState(false);
   const [showDeposit, setShowDeposit] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -52,22 +61,39 @@ export function App() {
     setUser(null);
     setPortfolio(null);
     setOrders([]);
+    setNotifications([]);
+  }, []);
+
+  const refreshServicesHealth = useCallback(async () => {
+    setCheckingHealth(true);
+    try {
+      const res = await api.checkAllServicesHealth();
+      setServicesHealth(res);
+    } finally {
+      setCheckingHealth(false);
+    }
   }, []);
 
   const refreshAccountData = useCallback(
     async (authToken: string) => {
       setSyncingData(true);
       try {
-        const [profileRes, portfolioRes, ordersRes] = await Promise.all([
+        const [profileRes, portfolioRes, ordersRes, notifsRes] = await Promise.all([
           api.getMyProfile(authToken),
           api.getMyPortfolio(authToken),
           api.getMyOrders(authToken),
+          api.getMyNotifications(authToken).catch(() => [] as NotificationItem[]),
         ]);
         setUser(profileRes);
         setUserId(profileRes.id);
         localStorage.setItem(USER_ID_KEY, profileRes.id);
         setPortfolio(portfolioRes);
         setOrders(ordersRes);
+        setNotifications(notifsRes);
+        api
+          .getRiskAssessments(profileRes.id, authToken)
+          .then(setAssessments)
+          .catch(() => {});
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
           handleLogout();
@@ -88,11 +114,21 @@ export function App() {
   useEffect(() => {
     if (token) {
       refreshAccountData(token);
+      refreshServicesHealth();
+      const healthTimer = window.setInterval(refreshServicesHealth, 15000);
+      return () => window.clearInterval(healthTimer);
     }
-  }, [token, refreshAccountData]);
+  }, [token, refreshAccountData, refreshServicesHealth]);
 
-  const { stocks, stockMap, history, flashes, wsConnected, error: marketError } =
-    useMarketStream(token, handleLogout);
+  const {
+    stocks,
+    stockMap,
+    metadataMap,
+    history,
+    flashes,
+    wsConnected,
+    error: marketError,
+  } = useMarketStream(token, handleLogout);
 
   useEffect(() => {
     if (stocks.length > 0 && !stockMap[selectedSymbol]) {
@@ -127,20 +163,24 @@ export function App() {
           `${order.type} ${order.quantity} ${order.symbol} Executed`,
           `Settled @ $${order.price.toFixed(2)} (Total $${order.totalAmount.toFixed(2)})`
         );
+      } else if (order.status === 'FLAGGED_FOR_REVIEW') {
+        pushToast(
+          'info',
+          `Order Flagged for Review`,
+          order.riskSummary ?? 'Held by Order Service after AI Risk assessment'
+        );
       } else {
         pushToast('error', `Order ${order.status}`, order.failureReason ?? 'Execution failed');
       }
 
       await refreshAccountData(token);
-      // Re-sync portfolio shortly after Kafka consumer settles holding
+      // Re-sync portfolio & notifications shortly after Kafka consumers settle
       window.setTimeout(() => {
         if (token) {
-          api
-            .getMyPortfolio(token)
-            .then(setPortfolio)
-            .catch(() => {});
+          api.getMyPortfolio(token).then(setPortfolio).catch(() => {});
+          api.getMyNotifications(token).then(setNotifications).catch(() => {});
         }
-      }, 1200);
+      }, 1500);
     } catch (err) {
       pushToast(
         'error',
@@ -157,6 +197,16 @@ export function App() {
     pushToast('success', 'Funds Added', `Credited $${amount.toLocaleString()} to buying power`);
   };
 
+  const handleMarkAllRead = async () => {
+    if (!token) return;
+    try {
+      const updated = await api.markAllNotificationsRead(token);
+      setNotifications(updated);
+    } catch {
+      // ignore
+    }
+  };
+
   if (!token) {
     return <AuthScreen onAuthenticated={handleAuthenticated} />;
   }
@@ -171,6 +221,13 @@ export function App() {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         wsConnected={wsConnected}
+        services={servicesHealth}
+        notifications={notifications}
+        onMarkAllNotificationsRead={handleMarkAllRead}
+        onOpenServicesModal={() => {
+          refreshServicesHealth();
+          setShowServicesModal(true);
+        }}
         onOpenDeposit={() => setShowDeposit(true)}
         onLogout={handleLogout}
       />
@@ -190,11 +247,17 @@ export function App() {
               flashes={flashes}
               onSelectSymbol={setSelectedSymbol}
             />
-            <PriceChart stock={activeStock} history={history[selectedSymbol] ?? []} />
+            <PriceChart
+              stock={activeStock}
+              metadata={metadataMap[selectedSymbol]}
+              history={history[selectedSymbol] ?? []}
+            />
             <OrderTicket
+              token={token}
               stock={activeStock}
               cashBalance={user?.walletBalance ?? 0}
               holding={activeHolding}
+              totalPortfolioValue={portfolio?.currentValue ?? 0}
               onSubmitOrder={handlePlaceOrder}
             />
           </div>
@@ -202,6 +265,7 @@ export function App() {
 
         {activeTab === 'portfolio' && (
           <PortfolioView
+            token={token}
             portfolio={portfolio}
             stockMap={stockMap}
             cashBalance={user?.walletBalance ?? 0}
@@ -216,7 +280,9 @@ export function App() {
 
         {activeTab === 'orders' && (
           <OrdersView
+            token={token}
             orders={orders}
+            assessments={assessments}
             loading={syncingData}
             onRefresh={() => token && refreshAccountData(token)}
           />
@@ -225,6 +291,15 @@ export function App() {
 
       {showDeposit && (
         <AddFundsModal onClose={() => setShowDeposit(false)} onDeposit={handleDeposit} />
+      )}
+
+      {showServicesModal && (
+        <ServicesStatusModal
+          services={servicesHealth}
+          checking={checkingHealth}
+          onRefresh={refreshServicesHealth}
+          onClose={() => setShowServicesModal(false)}
+        />
       )}
 
       <div className="toast-stack" aria-live="polite">
